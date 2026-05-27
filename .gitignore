@@ -1,0 +1,13 @@
+# erp_ai/.gitignore
+# Ignore local python artifacts, sqlite database files, and environment keys
+
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+*.db
+.pytest_cache/
+.venv/
+venv/
+logs/*.log
+!logs/.gitkeep

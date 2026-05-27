@@ -1,0 +1,41 @@
+# erp_ai/docker-compose.yml
+# Orchestrate FastAPI App and standalone MCP server in SSE mode
+
+version: '3.8'
+
+services:
+  mcp_server:
+    build: .
+    container_name: erp_mcp_server
+    command: python mcp_server/server.py
+    ports:
+      - "8001:8001"
+    environment:
+      - MCP_SERVER_MODE=sse
+      - MCP_SERVER_PORT=8001
+      - DATABASE_URL=sqlite+aiosqlite:///./database/erp.db
+      - LOG_LEVEL=INFO
+    volumes:
+      - shared_db:/app/database
+
+  fastapi_app:
+    build: .
+    container_name: erp_fastapi_app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./database/erp.db
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - LOG_LEVEL=INFO
+      - SESSION_SECRET=dockerchangeme
+      # FastAPI needs to point to the SSE URL of the mcp_server container when communicating
+      - MCP_SERVER_URL=http://mcp_server:8001/sse
+    volumes:
+      - shared_db:/app/database
+    depends_on:
+      - mcp_server
+
+volumes:
+  shared_db:

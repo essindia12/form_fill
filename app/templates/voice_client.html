@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI ERP Voice Assistant</title>
+    <!-- Premium Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #080710;
+            --card-bg: rgba(18, 16, 32, 0.75);
+            --card-border: rgba(99, 102, 241, 0.15);
+            --accent-primary: #6366f1;
+            --accent-secondary: #a855f7;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            
+            --status-disconnected: #6b7280;
+            --status-idle: #10b981;
+            --status-listening: #ef4444;
+            --status-processing: #f59e0b;
+            --status-speaking: #3b82f6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at top right, #1e1b4b, #080710 60%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 28px;
+            padding: 30px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* Header design */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 15px;
+        }
+
+        h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--text-main) 30%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Status Dot Indicator */
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 6px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--status-disconnected);
+            box-shadow: 0 0 10px var(--status-disconnected);
+            transition: all 0.3s ease;
+        }
+
+        /* Interactive Visualization Section */
+        .interactive-panel {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 25px;
+            min-height: 280px;
+        }
+
+        @media (max-width: 768px) {
+            .interactive-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .visualizer-card {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Pulsing Audio Ring */
+        .audio-ring {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, rgba(168, 85, 247, 0.02) 70%);
+            border: 2px solid rgba(99, 102, 241, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.3s ease;
+            margin-bottom: 15px;
+            z-index: 2;
+        }
+
+        .audio-ring::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid var(--accent-secondary);
+            opacity: 0;
+            animation: pulse-ring 2s infinite ease-out;
+            animation-play-state: paused;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.6); opacity: 0; }
+        }
+
+        .mic-icon {
+            font-size: 40px;
+            color: var(--text-main);
+            transition: transform 0.3s ease;
+        }
+
+        /* Status colors and animations */
+        body.listening .audio-ring {
+            border-color: var(--status-listening);
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.2);
+        }
+        body.listening .audio-ring::before {
+            border-color: var(--status-listening);
+            animation-play-state: running;
+        }
+        body.listening .mic-icon {
+            color: var(--status-listening);
+            transform: scale(1.1);
+        }
+
+        body.speaking .audio-ring {
+            border-color: var(--status-speaking);
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.2);
+        }
+        body.speaking .audio-ring::before {
+            border-color: var(--status-speaking);
+            animation-play-state: running;
+        }
+
+        body.processing .audio-ring {
+            border-color: var(--status-processing);
+            animation: rotate-ring 2s infinite linear;
+        }
+        @keyframes rotate-ring {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Waveform visualizer canvas */
+        .waveform-canvas {
+            width: 100%;
+            height: 60px;
+            background: transparent;
+            z-index: 2;
+        }
+
+        /* Control options & buttons */
+        .controls-card {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .btn {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 16px;
+            font-weight: 600;
+            padding: 12px 24px;
+            border-radius: 14px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+        .btn-primary:hover {
+            opacity: 0.95;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+        }
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        /* Settings Toggle list */
+        .settings-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .setting-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .setting-label {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .setting-title {
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .setting-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Switch toggle styling */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            transition: .3s;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .slider::before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-primary);
+        }
+
+        input:checked + .slider::before {
+            transform: translateX(20px);
+        }
+
+        /* Output Logs Terminal Pane */
+        .terminal-card {
+            background: #020108;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 18px;
+            height: 240px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-family: 'Space Grotesk', monospace;
+        }
+
+        .terminal-header {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 8px 16px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .terminal-logs {
+            flex: 1;
+            padding: 12px 16px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        /* Log Tag Stylings */
+        .log-line {
+            word-break: break-all;
+        }
+        .log-time {
+            color: #4b5563;
+            margin-right: 6px;
+        }
+        .log-tag {
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-right: 8px;
+            text-transform: uppercase;
+        }
+        .tag-system { background: rgba(99, 102, 241, 0.15); color: #818cf8; }
+        .tag-vad { background: rgba(14, 165, 233, 0.15); color: #38bdf8; }
+        .tag-stt { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
+        .tag-agent { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+        .tag-tool { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+        .tag-error { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+
+        /* Dialog History Pane */
+        .dialog-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            border-radius: 20px;
+            padding: 20px;
+            height: 320px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .bubble {
+            max-width: 80%;
+            padding: 10px 16px;
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .bubble-user {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--text-main);
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+
+        .bubble-ai {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-main);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>🎤 ERP Voice Agent</h1>
+            <div class="status-badge">
+                <div class="status-dot" id="status-dot"></div>
+                <span id="status-text">Disconnected</span>
+            </div>
+        </header>
+
+        <div class="interactive-panel">
+            <div class="visualizer-card">
+                <div class="audio-ring">
+                    <span class="mic-icon" id="mic-icon">🎙️</span>
+                </div>
+                <canvas class="waveform-canvas" id="waveform-canvas"></canvas>
+            </div>
+
+            <div class="controls-card">
+                <div class="settings-list">
+                    <div class="setting-item">
+                        <div class="setting-label">
+                            <span class="setting-title">User Barge-in</span>
+                            <span class="setting-desc">Allows you to speak over the AI to interrupt it</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="bargein-toggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-label">
+                            <span class="setting-title">Browser speech synthesis</span>
+                            <span class="setting-desc">Speaks using local TTS if server TTS is offline</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="synthesis-toggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-label">
+                            <span class="setting-title">Browser Speech Recognition</span>
+                            <span class="setting-desc">Runs speech-to-text locally in the browser</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="recognition-toggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 10px;">
+                    <button class="btn btn-primary" id="connect-btn">Connect Session</button>
+                    <button class="btn btn-secondary" id="reset-btn">Clear History</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conversation Logs Panel -->
+        <div class="dialog-card" id="dialog-pane">
+            <div class="bubble bubble-ai">Hello! I am your voice-controlled ERP agent. Connect the session and speak to perform operations. Try: <i>"Add a new customer named Hindustan Electrics in Bangalore"</i>.</div>
+        </div>
+
+        <!-- Real-Time Terminal Console Logs -->
+        <div class="terminal-card">
+            <div class="terminal-header">
+                <span>SYSTEM LOG MONITOR</span>
+                <span style="cursor: pointer; text-decoration: underline;" onclick="clearLogs()">Clear Logs</span>
+            </div>
+            <div class="terminal-logs" id="terminal-logs">
+                <div class="log-line"><span class="log-time">[System Idle]</span> Console ready. Click "Connect Session" to activate.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const connectBtn = document.getElementById('connect-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const micIcon = document.getElementById('mic-icon');
+        const terminalLogs = document.getElementById('terminal-logs');
+        const dialogPane = document.getElementById('dialog-pane');
+        const bargeinToggle = document.getElementById('bargein-toggle');
+        const synthesisToggle = document.getElementById('synthesis-toggle');
+        const recognitionToggle = document.getElementById('recognition-toggle');
+        
+        // Canvas Setup
+        const canvas = document.getElementById('waveform-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // State variables
+        let socket = null;
+        let isConnected = false;
+        let audioContext = null;
+        let micStream = null;
+        let audioProcessor = null;
+        let micSource = null;
+        
+        // Playback queues
+        let playQueue = [];
+        let isPlaying = false;
+        let activeSource = null;
+        
+        // Browser speech fallbacks
+        let recognition = null;
+        let recognitionActive = false;
+        let accumulatedAgentText = "";
+        let receivedAudioForTurn = false;
+        let isNewTurn = true;
+
+        // Visualizer animation
+        let animationFrameId = null;
+        let analyser = null;
+        let dataArray = null;
+
+        // HSL State colors
+        const colors = {
+            disconnected: '#6b7280',
+            idle: '#10b981',
+            listening: '#ef4444',
+            processing: '#f59e0b',
+            speaking: '#3b82f6'
+        };
+
+        function updateStatusLight(status) {
+            statusDot.style.backgroundColor = colors[status];
+            statusDot.style.boxShadow = `0 0 12px ${colors[status]}`;
+            statusText.innerText = status.toUpperCase();
+            
+            // Apply corresponding class to body
+            document.body.className = '';
+            document.body.classList.add(status);
+        }
+
+        function addConsoleLog(tag, message, timestamp) {
+            const line = document.createElement('div');
+            line.className = 'log-line';
+            
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'log-time';
+            timeSpan.innerText = timestamp ? `[${timestamp}]` : `[${new Date().toLocaleTimeString()}]`;
+            
+            const tagSpan = document.createElement('span');
+            tagSpan.className = `log-tag tag-${tag.toLowerCase()}`;
+            tagSpan.innerText = tag;
+            
+            const msgSpan = document.createElement('span');
+            msgSpan.innerText = message;
+            
+            line.appendChild(timeSpan);
+            line.appendChild(tagSpan);
+            line.appendChild(msgSpan);
+            
+            terminalLogs.appendChild(line);
+            terminalLogs.scrollTop = terminalLogs.scrollHeight;
+        }
+
+        function clearLogs() {
+            terminalLogs.innerHTML = '<div class="log-line"><span class="log-time">[System]</span> Terminal cleared.</div>';
+        }
+
+        function appendMessage(role, text) {
+            const bubble = document.createElement('div');
+            bubble.className = `bubble bubble-${role}`;
+            bubble.innerText = text;
+            dialogPane.appendChild(bubble);
+            dialogPane.scrollTop = dialogPane.scrollHeight;
+        }
+
+        // Downsampling float audio converter
+        function convertFloat32ToInt16(buffer) {
+            let l = buffer.length;
+            const buf = new Int16Array(l);
+            while (l--) {
+                let s = Math.max(-1, Math.min(1, buffer[l]));
+                buf[l] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            return buf;
+        }
+
+        // Reset conversation history
+        resetBtn.addEventListener('click', () => {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ event: 'reset' }));
+                addConsoleLog('SYSTEM', 'Requesting session reset...');
+            } else {
+                addConsoleLog('ERROR', 'Session not connected. Reset request ignored.');
+            }
+        });
+
+        // Toggle state triggers
+        connectBtn.addEventListener('click', () => {
+            if (isConnected) {
+                disconnectSession();
+            } else {
+                connectSession();
+            }
+        });
+
+        // Speech Recognition Setup (Browser STT Fallback)
+        function initRecognition() {
+            window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!window.SpeechRecognition) {
+                addConsoleLog('SYSTEM', 'Web Speech Recognition not supported in this browser.', null);
+                recognitionToggle.checked = false;
+                recognitionToggle.disabled = true;
+                return;
+            }
+            
+            recognition = new window.SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                recognitionActive = true;
+                addConsoleLog('SYSTEM', 'Browser speech recognition started.');
+            };
+
+            recognition.onresult = (e) => {
+                const last = e.results.length - 1;
+                const transcript = e.results[last][0].transcript.trim();
+                
+                addConsoleLog('STT', `Browser captured speech: "${transcript}"`);
+                
+                // If user barge-in is enabled and AI is playing, stop AI
+                if (isPlaying && bargeinToggle.checked) {
+                    stopAIPlayback();
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({ event: 'interrupt' }));
+                    }
+                }
+                
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({
+                        event: 'browser_transcript',
+                        text: transcript
+                    }));
+                }
+            };
+
+            recognition.onerror = (e) => {
+                if (e.error !== 'no-speech') {
+                    addConsoleLog('ERROR', `Browser speech recognition error: ${e.error}`);
+                }
+            };
+
+            recognition.onend = () => {
+                recognitionActive = false;
+                // Auto restart if session is still active
+                if (isConnected && recognitionToggle.checked) {
+                    try {
+                        recognition.start();
+                    } catch (err) {
+                        // ignore restart conflicts
+                    }
+                } else {
+                    addConsoleLog('SYSTEM', 'Browser speech recognition stopped.');
+                }
+            };
+        }
+
+        recognitionToggle.addEventListener('change', () => {
+            if (!recognition) {
+                initRecognition();
+            }
+            if (recognitionToggle.checked) {
+                if (isConnected && !recognitionActive) {
+                    try { recognition.start(); } catch(e) {}
+                }
+            } else {
+                if (recognitionActive) {
+                    recognition.stop();
+                }
+            }
+        });
+
+        bargeinToggle.addEventListener('change', () => {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({
+                    event: 'bargein_toggle',
+                    enabled: bargeinToggle.checked
+                }));
+            }
+        });
+
+        async function connectSession() {
+            addConsoleLog('SYSTEM', 'Connecting WebSocket...');
+            connectBtn.disabled = true;
+            
+            // Build WS URL
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/chat/voice`;
+            
+            try {
+                socket = new WebSocket(wsUrl);
+                
+                socket.onopen = async () => {
+                    isConnected = true;
+                    connectBtn.innerText = 'Disconnect';
+                    connectBtn.disabled = false;
+                    updateStatusLight('idle');
+                    addConsoleLog('SYSTEM', 'Session connected.');
+                    
+                    // Send initial barge-in state
+                    socket.send(JSON.stringify({
+                        event: 'bargein_toggle',
+                        enabled: bargeinToggle.checked
+                    }));
+                    
+                    // Activate Mic recording
+                    await startMicrophone();
+                    
+                    // Activate Browser Speech Recognition if checked
+                    if (recognitionToggle.checked) {
+                        if (!recognition) initRecognition();
+                        try { recognition.start(); } catch(e) {}
+                    }
+                };
+
+                socket.onmessage = async (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.event === 'log') {
+                        addConsoleLog(data.tag, data.message, data.timestamp);
+                    } 
+                    else if (data.event === 'user_transcript') {
+                        appendMessage('user', data.text);
+                        // User started a new turn, reset state
+                        accumulatedAgentText = "";
+                        receivedAudioForTurn = false;
+                        isNewTurn = true;
+                        updateStatusLight('processing');
+                    } 
+                    else if (data.event === 'token') {
+                        accumulatedAgentText += data.text;
+                        // Display streamed tokens in a ChatGPT style history bubble
+                        if (isNewTurn) {
+                            appendMessage('ai', data.text);
+                            isNewTurn = false;
+                        } else {
+                            let aiBubbles = dialogPane.querySelectorAll('.bubble-ai');
+                            let lastBubble = aiBubbles[aiBubbles.length - 1];
+                            if (lastBubble) {
+                                lastBubble.innerText = accumulatedAgentText;
+                            } else {
+                                appendMessage('ai', data.text);
+                            }
+                            dialogPane.scrollTop = dialogPane.scrollHeight;
+                        }
+                    } 
+                    else if (data.event === 'audio') {
+                        receivedAudioForTurn = true;
+                        const floatData = new Float32Array(data.pcm);
+                        playQueue.push(floatData);
+                        if (!isPlaying) {
+                            playNextChunk();
+                        }
+                    } 
+                    else if (data.event === 'agent_done') {
+                        updateStatusLight('idle');
+                        // Speech fallback check
+                        if (!receivedAudioForTurn && synthesisToggle.checked && accumulatedAgentText.trim()) {
+                            speakBrowserSynthesis(accumulatedAgentText);
+                        }
+                    } 
+                    else if (data.event === 'interrupt') {
+                        stopAIPlayback();
+                    } 
+                    else if (data.event === 'reset_done') {
+                        dialogPane.innerHTML = '<div class="bubble bubble-ai">Conversation context reset. Try a new prompt!</div>';
+                        isNewTurn = true;
+                    }
+                };
+
+                socket.onerror = (e) => {
+                    addConsoleLog('ERROR', 'WebSocket encountered an error.');
+                };
+
+                socket.onclose = () => {
+                    disconnectSession();
+                };
+
+            } catch (err) {
+                addConsoleLog('ERROR', `Connection failed: ${err.message}`);
+                disconnectSession();
+            }
+        }
+
+        async function startMicrophone() {
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                const bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+                
+                micSource = audioContext.createMediaStreamSource(micStream);
+                audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
+                
+                audioProcessor.onaudioprocess = (e) => {
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        // If browser recognition is enabled, do not send raw audio bytes to the server
+                        if (recognitionToggle.checked) {
+                            return;
+                        }
+                        // Check if we should block mic stream while speaking if barge-in is disabled
+                        if (isPlaying && !bargeinToggle.checked) {
+                            return; // Suppress mic recording
+                        }
+                        
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const pcmData = convertFloat32ToInt16(inputData);
+                        socket.send(pcmData.buffer);
+                    }
+                };
+
+                micSource.connect(analyser);
+                micSource.connect(audioProcessor);
+                audioProcessor.connect(audioContext.destination);
+                
+                drawWaveform();
+                addConsoleLog('SYSTEM', 'Microphone active, streaming 16kHz audio.');
+            } catch (e) {
+                addConsoleLog('ERROR', `Microphone access denied: ${e.message}`);
+            }
+        }
+
+        function stopAIPlayback() {
+            playQueue = [];
+            if (activeSource) {
+                try {
+                    activeSource.stop();
+                } catch(e) {}
+                activeSource = null;
+            }
+            isPlaying = false;
+            window.speechSynthesis.cancel();
+            updateStatusLight('idle');
+            addConsoleLog('SYSTEM', 'AI audio playback cancelled (interrupted).');
+        }
+
+        function playNextChunk() {
+            if (playQueue.length === 0 || !audioContext) {
+                isPlaying = false;
+                updateStatusLight('idle');
+                return;
+            }
+
+            isPlaying = true;
+            updateStatusLight('speaking');
+            const chunk = playQueue.shift();
+            const audioBuffer = audioContext.createBuffer(1, chunk.length, 16000);
+            audioBuffer.getChannelData(0).set(chunk);
+
+            const source = audioContext.createBufferSource();
+            source.buffer = audioBuffer;
+            source.connect(audioContext.destination);
+            
+            activeSource = source;
+            source.onended = () => {
+                activeSource = null;
+                playNextChunk();
+            };
+            source.start(0);
+        }
+
+        function speakBrowserSynthesis(text) {
+            window.speechSynthesis.cancel(); // Clear any ongoing speaking
+            
+            // Clean up markdown tables, bullet points, headers, and spacing for natural voice flow
+            let cleanText = text
+                .replace(/\|[\s-]*\|/g, '')     // Remove table dividers like |---|
+                .replace(/\|/g, ' ')           // Replace vertical bars with spaces
+                .replace(/^[*\-\+]\s+/gm, '')  // Remove bullet points/hyphens at the start of lines
+                .replace(/[*_`#]/g, '')         // Remove bold, italic, code, and header symbols
+                .replace(/\s+/g, ' ')          // Collapse duplicate spaces and newlines into single spaces
+                .trim();
+                
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.rate = 1.05; // Slightly faster, natural conversational pacing
+            
+            utterance.onstart = () => {
+                isPlaying = true;
+                updateStatusLight('speaking');
+                addConsoleLog('SYSTEM', 'Browser speech synthesis speaking fallback...');
+            };
+
+            utterance.onend = () => {
+                isPlaying = false;
+                updateStatusLight('idle');
+            };
+
+            utterance.onerror = (e) => {
+                isPlaying = false;
+                updateStatusLight('idle');
+                addConsoleLog('ERROR', `Browser SpeechSynthesis error: ${e.error}`);
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function disconnectSession() {
+            isConnected = false;
+            connectBtn.innerText = 'Connect Session';
+            connectBtn.disabled = false;
+            updateStatusLight('disconnected');
+            
+            // Stop recording
+            if (micStream) {
+                micStream.getTracks().forEach(track => track.stop());
+                micStream = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            if (socket) {
+                socket.close();
+                socket = null;
+            }
+            if (recognitionActive && recognition) {
+                recognition.stop();
+            }
+
+            // Clear visualizer
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            addConsoleLog('SYSTEM', 'Session closed.');
+        }
+
+        function drawWaveform() {
+            if (!analyser) return;
+            
+            animationFrameId = requestAnimationFrame(drawWaveform);
+            analyser.getByteFrequencyData(dataArray);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const barWidth = (canvas.width / dataArray.length) * 2.5;
+            let barHeight;
+            let x = 0;
+
+            for (let i = 0; i < dataArray.length; i++) {
+                barHeight = dataArray[i] / 2;
+
+                // Color gradients based on state
+                let gradient = ctx.createLinearGradient(0, canvas.height, 0, 0);
+                if (document.body.classList.contains('speaking')) {
+                    gradient.addColorStop(0, '#3b82f6');
+                    gradient.addColorStop(1, '#818cf8');
+                } else if (document.body.classList.contains('listening')) {
+                    gradient.addColorStop(0, '#ef4444');
+                    gradient.addColorStop(1, '#f87171');
+                } else {
+                    gradient.addColorStop(0, '#6366f1');
+                    gradient.addColorStop(1, '#a855f7');
+                }
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(x, canvas.height - barHeight, barWidth - 1, barHeight);
+
+                x += barWidth;
+            }
+        }
+    </script>
+</body>
+</html>
